@@ -209,3 +209,29 @@ export const COACH_SUMMARY_MS = 10 * 60_000;
 
 /** Summaries stay this long after the passage arrives, then they are dropped. */
 export const COACH_SUMMARY_RETAIN_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The tack or gybe advisor speaks once the other tack gains at least this much VMC, knots. */
+export const TACK_GAIN_MIN_KN = 0.5;
+
+/** …and at least this share of the VMC the present tack can make. 0.08 is 8 percent. */
+export const TACK_GAIN_MIN_FRACTION = 0.08;
+
+/** Once advised, the same advice is armed again only after the gain drops below this, knots. */
+export const TACK_REARM_KN = 0.3;
+
+/** Advice that is still standing is repeated after this. */
+export const TACK_REPEAT_MS = 30 * 60_000;
+
+/** Inside this distance from the mark a tack costs more than it gains, nautical miles. */
+export const TACK_MIN_DISTANCE_NM = 1;
+
+/** True wind angles the heading search covers. Matches the polar table, which is clamped outside it. */
+export const TACK_TWA_MIN_DEG = 50;
+export const TACK_TWA_MAX_DEG = 150;
+
+/**
+ * Sail, tack, and gybe notifications stay at least this far apart.
+ * Advice that comes due inside the gap waits, and goes out with whatever
+ * else is due when the gap ends, as one notification.
+ */
+export const SAIL_ALERT_MIN_GAP_MS = 15 * 60_000;

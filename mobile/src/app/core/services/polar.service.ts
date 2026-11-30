@@ -17,6 +17,7 @@ import { BehaviorSubject, Subscription, combineLatest, firstValueFrom, interval 
 import { interpolateTargetSpeed, parsePolarFile, targetCurveAtTws } from './polar-parser';
 import {
   POLAR_WINDOW_MINUTES,
+  CourseSampleFields,
   PolarBoatSpeedSource,
   PolarCurvePoint,
   PolarHistoryResponse,
@@ -35,6 +36,7 @@ import {
   POLAR_SAMPLE_INTERVAL_MS,
   POLAR_STALE_AFTER_MS,
   alignHistoryTimestamp,
+  courseAverages,
   polarWindowReady,
 } from './polar-window';
 import { LogbookRemoteService } from './logbook-remote.service';
@@ -51,6 +53,9 @@ const EMPTY_WINDOW: PolarWindowAverages = {
   twsKnots: null,
   polarPct: null,
   sampleCount: 0,
+  twdDeg: null,
+  side: null,
+  current: null,
 };
 
 const EMPTY_WINDOWS: PolarWindowSet = {
@@ -272,6 +277,7 @@ export class PolarService implements OnDestroy {
       speedSource: live.boatSpeedSource,
       twsKn: live.twsKnots,
       twaDeg: live.twaDeg,
+      ...localCourse(this.wind, this.seenTwa),
     });
   }
 
@@ -307,6 +313,7 @@ export class PolarService implements OnDestroy {
       speedSource: point.speedSource,
       twsKn: point.twsKn,
       twaDeg: point.twaDeg,
+      ...courseFields(point),
     }));
     if (!incoming.length) return;
     if (!this.serverPrimed) {
@@ -343,6 +350,7 @@ export class PolarService implements OnDestroy {
         twaDeg: point.twaDeg,
         targetKnots,
         polarPct: (point.speedKn / targetKnots) * 100,
+        ...courseFields(point),
       });
     }
   }
@@ -387,12 +395,13 @@ export class PolarService implements OnDestroy {
       twsKnots: tws / n,
       polarPct: pct / n,
       sampleCount: n,
+      ...courseAverages(windowSamples),
     };
   }
 
 }
 
-interface RawPolarPoint {
+interface RawPolarPoint extends CourseSampleFields {
   t: number;
   timestamp: number;
   speedKn: number;
@@ -414,4 +423,37 @@ function isHistorySample(point: PolarHistorySample): boolean {
 function absoluteOffBow(directionDeg: number, headingDeg: number): number {
   const relative = ((directionDeg - headingDeg) % 360 + 360) % 360;
   return relative > 180 ? 360 - relative : relative;
+}
+
+/** Copies only the well-formed course fields of a sample. */
+function courseFields(point: CourseSampleFields): CourseSampleFields {
+  const out: CourseSampleFields = {};
+  if (point.twdDeg != null && Number.isFinite(point.twdDeg)) out.twdDeg = point.twdDeg;
+  if (point.side === 'port' || point.side === 'starboard') out.side = point.side;
+  if (point.setDeg != null && point.driftKn != null
+    && Number.isFinite(point.setDeg) && Number.isFinite(point.driftKn)) {
+    out.setDeg = point.setDeg;
+    out.driftKn = point.driftKn;
+  }
+  return out;
+}
+
+/**
+ * Wind direction and tack for a sample this phone records itself, when the boat's
+ * history is not reachable. The wind direction shares the heading's north; a
+ * magnetic one is turned to true only when the variation is known.
+ */
+function localCourse(wind: WindSteerLive, seenTrueWind: boolean): CourseSampleFields {
+  if (!seenTrueWind || !wind.twaFresh || !wind.headingFresh) return {};
+  if (!Number.isFinite(wind.twa) || !Number.isFinite(wind.heading)) return {};
+  const out: CourseSampleFields = {};
+  const relative = ((wind.twa - wind.heading) % 360 + 360) % 360;
+  if (relative > 0 && relative < 180) out.side = 'starboard';
+  else if (relative > 180) out.side = 'port';
+  if (wind.headingRef === 'true') out.twdDeg = wind.twa;
+  else if (wind.variation != null && Number.isFinite(wind.variation)) {
+    out.twdDeg = ((wind.twa + wind.variation) % 360 + 360) % 360;
+  }
+  if (out.twdDeg == null) return {};
+  return out;
 }

@@ -54,6 +54,7 @@ import { CoachStoreService, StoredCoachTest } from './coach-store.service';
 import { ContentService } from './content.service';
 import { CurrentSailService } from './current-sail.service';
 import { DutyRotaService } from './duty-rota.service';
+import { InstrumentLiveService } from './instrument-live.service';
 import { LogbookSamplerService } from './logbook-sampler.service';
 import { LogbookService } from './logbook.service';
 import { NotificationBridgeService } from './notification-bridge.service';
@@ -123,6 +124,8 @@ export class CoachService implements OnDestroy {
   private readonly notifications = inject(NotificationBridgeService);
   private readonly memory = inject(CoachStoreService);
   private readonly abTests = inject(AbTestService);
+  private readonly instruments = inject(InstrumentLiveService);
+  private variationDeg: number | null = null;
 
   private readonly viewSubject = new BehaviorSubject<CoachView>(EMPTY_VIEW);
   readonly view$ = this.viewSubject.asObservable();
@@ -169,6 +172,7 @@ export class CoachService implements OnDestroy {
       this.liveTargetKn = live.targetKnots;
     }));
     this.subs.add(this.polar.windows$.subscribe(() => this.scheduleRebuild()));
+    this.subs.add(this.instruments.wind$.subscribe(wind => { this.variationDeg = wind.variation; }));
     this.subs.add(this.sailPlans.plan$.subscribe(() => this.scheduleRebuild()));
     this.subs.add(this.sails.changed$.subscribe(() => {
       this.sailsChangedAt = Date.now();
@@ -300,6 +304,8 @@ export class CoachService implements OnDestroy {
       watch: nextWatchChange(this.duty.rota(), nowMs),
       minutesToNight: minutesUntilNight(position, nowMs),
       abTests: this.abRecords,
+      passage,
+      variationDeg: this.variationDeg,
     });
     this.latest = result;
     this.noteSummary(result.snapshot, nowMs);

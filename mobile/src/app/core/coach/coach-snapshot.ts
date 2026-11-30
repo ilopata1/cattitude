@@ -87,6 +87,8 @@ export interface CoachSnapshotInput {
   polarSamples?: SurfSample[];
   /** Omitted means the next sail cutover stays null. */
   sailPlan?: SailPlan | null;
+  /** Tack or gybe advice already worked out from a polar window. */
+  tack?: CoachSnapshot['tack'];
 }
 
 function emptyStat(): Stat {
@@ -170,6 +172,7 @@ export function buildCoachSnapshot(input: CoachSnapshotInput): CoachSnapshot {
       maxOverTargetPct: overTarget(inWindow, fresh('tws') && fresh('twa') ? input.targetKn ?? null : null, stw.n > 0),
     },
     sails: sailBlock(input, twa, tws, fresh('sails'), fresh('twa'), fresh('tws')),
+    tack: input.tack ?? null,
     outlook: outlookBlock(input.outlook, fresh('pressure')),
     dataHealth: health,
   };

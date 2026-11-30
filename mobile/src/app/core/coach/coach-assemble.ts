@@ -4,6 +4,9 @@
  */
 
 import { CurrentSailSelection, sailPlansDiffer } from '../guide/current-sail';
+import { Passage } from '../models/logbook.model';
+import { formatBearing } from '../nav/magnetic';
+import { evaluateTackWindow } from '../nav/tack-window';
 import { summarizeTrack } from '../logbook/logbook-math';
 import { TrackSample as LogTrack } from '../models/logbook.model';
 import { PolarWindowMinutes, PolarWindowSet } from '../models/polar.model';
@@ -41,6 +44,10 @@ export interface CoachAssembly {
   watch: { at: number; name: string; minutes: number } | null;
   minutesToNight: number | null;
   abTests?: readonly CoachAbRecord[];
+  /** The passage, for the tack and gybe advisor's next mark. */
+  passage?: Passage | null;
+  /** Magnetic variation, degrees east, to show the new heading as magnetic. */
+  variationDeg?: number | null;
 }
 
 export interface CoachAssemblyResult {
@@ -75,6 +82,7 @@ export function assembleCoach(input: CoachAssembly): CoachAssemblyResult {
     current: input.current,
     polarSamples: input.polarSamples,
     sailPlan: input.plan,
+    tack: tackBlock(input),
     sails: {
       up: input.sailsUp,
       upChangedAt: input.sailsChangedAt,
@@ -101,6 +109,27 @@ export function assembleCoach(input: CoachAssembly): CoachAssemblyResult {
     abTests: input.abTests ?? [],
   });
   return { snapshot, findings };
+}
+
+/** Same window as the sail advice: 30 minutes, or 15 until the 30 is covered. */
+function tackBlock(input: CoachAssembly): CoachSnapshot['tack'] {
+  const minutes: PolarWindowMinutes | null = input.covered[30] ? 30 : input.covered[15] ? 15 : null;
+  if (minutes == null) return null;
+  const result = evaluateTackWindow(input.windows[minutes], {
+    plan: input.plan,
+    selection: input.selection,
+    position: input.position,
+    passage: input.passage ?? null,
+    targetKn: input.polarTargetKn,
+  });
+  if (!result) return null;
+  const advice = result.evaluation.advice;
+  return {
+    windowMin: minutes,
+    markName: result.markName,
+    advice,
+    headingText: advice ? formatBearing(advice.headingDeg, 'true', input.variationDeg ?? null, true) : null,
+  };
 }
 
 function mismatch(input: CoachAssembly, minutes: PolarWindowMinutes): boolean | null {

@@ -302,6 +302,32 @@ export function passageIsActive(passage: Passage | null): boolean {
   return !!passage?.departedAt && !passage.arrivedAt && passageDestination(passage) != null;
 }
 
+/**
+ * Where the boat is sailing to now: the first waypoint not yet passed, then the
+ * destination. Null unless the passage is active.
+ */
+export function passageTarget(
+  passage: Passage | null,
+): { name: string; lat: number; lon: number } | null {
+  if (!passageIsActive(passage) || !passage) return null;
+  const next = (passage.waypoints ?? []).find(item => !item.passedAt
+    && Number.isFinite(item.lat) && Number.isFinite(item.lon));
+  if (next) return { name: next.name, lat: next.lat, lon: next.lon };
+  const destination = passageDestination(passage);
+  return destination ? { name: passage.destinationName, ...destination } : null;
+}
+
+/** Initial great-circle bearing, degrees true, or null when on top of the point. */
+export function bearingToPointDeg(
+  position: { lat: number; lon: number } | null,
+  point: { lat: number; lon: number } | null,
+): number | null {
+  if (!position || !point) return null;
+  if (haversineNm(position, point) < BEARING_MIN_NM) return null;
+  const bearing = bearingDeg(position, point);
+  return Number.isFinite(bearing) ? bearing : null;
+}
+
 /** Inside this, the initial bearing is too unstable to call a heading. */
 const BEARING_MIN_NM = 0.05;
 

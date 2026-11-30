@@ -10,6 +10,7 @@
 import { windVmgKnots } from '../ab-test/ab-test';
 import { SailPlan, bandsFromCuts } from '../models/sail-plan.model';
 import { findBandIndex, NEAR_TWA_ENTER_DEG, NEAR_TWS_ENTER_KN } from '../services/sail-plan-advisor';
+import { tackAdviceText } from '../nav/tack-advisor';
 import { abEvidenceText, matchingAbRecord, CoachAbRecord } from './coach-memory';
 import { CoachFinding, CoachSection, CoachSnapshot, Confidence } from './coach.model';
 import { COACH_INPUT_LABELS, CoachInputId } from './coach-inputs';
@@ -75,6 +76,7 @@ export function coachFindings(snapshot: CoachSnapshot, options: CoachRulesOption
     sailsGust(snapshot, options.sailPlan ?? null),
     sailsReefBeforeDark(snapshot, options.minutesToNight ?? null),
     sailsHeavy(snapshot),
+    sailsTackGybe(snapshot),
     balanceWeatherHelm(snapshot),
     balanceLeeHelm(snapshot),
     balanceWorkload(snapshot),
@@ -119,6 +121,33 @@ function sailsMismatch(snapshot: CoachSnapshot): CoachFinding | null {
     text,
     evidence: evidenceOf({ recommended: advice.primary.trim(), up, ...(minutes == null ? {} : { minutes }) }),
     requires: ['sails'],
+  });
+}
+
+/** The other tack or gybe makes enough more VMC toward the next mark. Same numbers as the notification. */
+function sailsTackGybe(snapshot: CoachSnapshot): CoachFinding | null {
+  const tack = snapshot.tack;
+  const advice = tack?.advice;
+  if (!tack || !advice || !tack.headingText) return null;
+  const text = `${tackAdviceText(advice, tack.markName, tack.headingText)} (${tack.windowMin}-min average)`;
+  return finding({
+    id: 'sails.tack-gybe',
+    section: 'sails',
+    severity: 'action',
+    confidence: 'medium',
+    text,
+    evidence: evidenceOf({
+      maneuver: advice.maneuver,
+      toSide: advice.toSide,
+      vmcNewKn: advice.vmcNewKn,
+      vmcNowKn: advice.vmcNowKn,
+      gainKn: advice.gainKn,
+      headingDeg: advice.headingDeg,
+      heading: tack.headingText,
+      windowMin: tack.windowMin,
+      ...(advice.sailChange ? { sailChange: advice.sailChange } : {}),
+    }),
+    requires: ['twa', 'tws'],
   });
 }
 
