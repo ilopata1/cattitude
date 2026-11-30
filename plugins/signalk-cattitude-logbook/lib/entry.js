@@ -36,6 +36,7 @@ function buildEntry(input) {
     nowMs,
     previous,
     recentSog,
+    coversInterval,
   } = input;
   const selection = sails || { main: '', headsail: '', label: '', recommended: null };
   const sailLabel = selection.label
@@ -86,6 +87,8 @@ function buildEntry(input) {
     updatedAt: at,
     zoneOffsetMin: -new Date(nowMs).getTimezoneOffset(),
     trigger,
+    // Set when this entry also stands in for an interval entry that fell at the same time.
+    ...(coversInterval && trigger !== 'interval' ? { coversInterval: true } : {}),
     position: position && reading.positionAt
       ? { lat: position.lat, lon: position.lon, fixAt: reading.positionAt }
       : null,
@@ -152,7 +155,7 @@ function buildEntry(input) {
 function toLogentryResource(entry) {
   return {
     datetime: entry.at,
-    text: entry.remarks.trim() || TRIGGER_TEXT[entry.trigger] || 'Log entry',
+    text: entry.remarks.trim() || entryText(entry),
     origin: entry.trigger === 'manual' ? 'manual' : 'agent',
     category: 'navigation',
     author: 'Cattitude',
@@ -160,6 +163,11 @@ function toLogentryResource(entry) {
     telemetry: telemetryFor(entry),
     'x-cattitude': entry,
   };
+}
+
+function entryText(entry) {
+  const base = TRIGGER_TEXT[entry.trigger] || 'Log entry';
+  return entry.coversInterval && entry.trigger !== 'interval' ? `${base} + interval` : base;
 }
 
 function telemetryFor(entry) {

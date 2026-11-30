@@ -5,6 +5,8 @@ const {
   anchoringPauseActive,
   derivePropulsion,
   destinationDistanceNm,
+  INTERVAL_COINCIDE_MS,
+  intervalCoincides,
   intervalDue,
   normalizeSettings,
   propulsionTriggerFor,
@@ -346,9 +348,34 @@ module.exports = (app) => {
   async function maybeInterval(propulsion, now) {
     const settings = state.settings;
     if (anchoringPauseActive(propulsion, state.stateSince, now, settings.pauseWhenAnchored)) return;
-    const lastMs = state.lastIntervalAt ? Date.parse(state.lastIntervalAt) : 0;
-    if (!intervalDue(now, lastMs, settings.intervalHours, settings.offsetMinutes)) return;
+    if (!intervalDue(now, lastIntervalMs(), settings.intervalHours, settings.offsetMinutes)) return;
+    // The handover entry is moments away and will stand in for this interval.
+    if (watchChangeWithin(now, INTERVAL_COINCIDE_MS)) return;
     await recordTrigger('interval', {}, now);
+  }
+
+  function lastIntervalMs() {
+    const parsed = state.lastIntervalAt ? Date.parse(state.lastIntervalAt) : 0;
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  /** True when the rota hands the watch over within `withinMs`, and that will be logged. */
+  function watchChangeWithin(now, withinMs) {
+    const passage = state.passage;
+    if (!passage || !passage.departedAt || !state.rota) return false;
+    const wall = now + (Number(state.wallOffsetMs) || 0);
+    const current = String(passage.watch || '').trim();
+    return watchAssignee(state.rota, wall + withinMs) !== current;
+  }
+
+  /** An automatic entry close to an unlogged interval slot is that interval's entry too. */
+  function coversInterval(trigger, now) {
+    if (trigger === 'interval' || trigger === 'manual') return false;
+    if (!readingUsable(reading)) return false;
+    const settings = state.settings;
+    const stable = state.stable ?? 'sailing';
+    if (anchoringPauseActive(stable, state.stateSince, now, settings.pauseWhenAnchored)) return false;
+    return intervalCoincides(now, lastIntervalMs(), settings.intervalHours, settings.offsetMinutes);
   }
 
   async function recordTrigger(trigger, options, nowMs) {
@@ -369,6 +396,7 @@ module.exports = (app) => {
       nowMs,
       previous: state.lastEntry,
       recentSog: state.recentSog || [],
+      coversInterval: coversInterval(trigger, nowMs),
     });
     await writeResource(entry);
     remember(entry);
@@ -431,7 +459,7 @@ module.exports = (app) => {
       sailsLabel: entry.sails?.label || '',
     };
     state.recentSog = [entry.sogKn, ...(state.recentSog || [])].slice(0, 3);
-    if (entry.trigger === 'interval') state.lastIntervalAt = entry.at;
+    if (entry.trigger === 'interval' || entry.coversInterval) state.lastIntervalAt = entry.at;
   }
 
   function sample(now) {

@@ -50,6 +50,8 @@ export interface LogEntry {
   updatedAt: string;
   zoneOffsetMin: number;
   trigger: LogTrigger;
+  /** The boat logged this event instead of an interval entry that fell at the same time. */
+  coversInterval?: boolean;
   position: { lat: number; lon: number; fixAt: string } | null;
   headingTrueDeg: number | null;
   cogDeg: number | null;

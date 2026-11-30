@@ -148,9 +148,24 @@ function latestSlotMs(nowMs, intervalHours, offsetMinutes) {
   return origin + steps * intervalMs;
 }
 
+/**
+ * Two automatic entries this close together say the same thing, so a watch change or
+ * other event this near an interval slot is logged once and counts as that interval.
+ */
+const INTERVAL_COINCIDE_MS = 2 * 60_000;
+
+/**
+ * True when the latest slot has no interval entry yet. An entry that stood in for the
+ * interval up to INTERVAL_COINCIDE_MS before the slot counts as logging it.
+ */
 function intervalDue(nowMs, lastIntervalAtMs, intervalHours, offsetMinutes) {
   const slot = latestSlotMs(nowMs, intervalHours, offsetMinutes);
-  return nowMs >= slot && lastIntervalAtMs < slot;
+  return nowMs >= slot && lastIntervalAtMs < slot - INTERVAL_COINCIDE_MS;
+}
+
+/** True when an entry written now should also stand in for an interval due now or soon. */
+function intervalCoincides(nowMs, lastIntervalAtMs, intervalHours, offsetMinutes) {
+  return intervalDue(nowMs + INTERVAL_COINCIDE_MS, lastIntervalAtMs, intervalHours, offsetMinutes);
 }
 
 function anchoringPauseActive(state, stateSinceMs, nowMs, enabled) {
@@ -327,6 +342,8 @@ module.exports = {
   engineRunning,
   etaIso,
   haversineNm,
+  INTERVAL_COINCIDE_MS,
+  intervalCoincides,
   intervalDue,
   knotsFromMps,
   latestSlotMs,
