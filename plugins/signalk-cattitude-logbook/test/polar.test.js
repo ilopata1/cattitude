@@ -112,3 +112,29 @@ test('history keeps an hour and can be read from a timestamp', () => {
   assert.equal(restored.samples[0].speedKn, 5);
   assert.equal(importPolar({ samples: [{ t: 1 }] }, now).samples.length, 0);
 });
+
+test('samples carry wind direction, tack, and current for the tack advisor', () => {
+  const recorder = createPolarRecorder();
+  const now = 5_000_000;
+  const port = readingAt(now, { stwKn: 7, twaDeg: -45, twsKn: 14, headingTrueDeg: 90 });
+  assert.equal(recordPolar(recorder, port, now), true);
+  const first = recorder.samples[0];
+  assert.equal(first.twdDeg, 45);
+  assert.equal(first.side, 'port');
+  assert.equal(first.setDeg, undefined);
+
+  const starboard = readingAt(now + 1_000, {
+    stwKn: 7,
+    twdDeg: 10,
+    headingTrueDeg: 320,
+    twsKn: 14,
+    setDeg: 180,
+    driftKn: 1.2,
+  }, { set: now + 1_000, drift: now + 1_000 });
+  assert.equal(recordPolar(recorder, starboard, now + 1_000), true);
+  const second = recorder.samples[1];
+  assert.equal(second.twdDeg, 10);
+  assert.equal(second.side, 'starboard');
+  assert.equal(second.setDeg, 180);
+  assert.equal(second.driftKn, 1.2);
+});

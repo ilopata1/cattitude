@@ -7,7 +7,23 @@ export interface PolarTable {
   grid: number[][];
 }
 
-export interface PolarSample {
+/** Which tack the boat is on. Wind over the starboard side is starboard tack. */
+export type TackSide = 'port' | 'starboard';
+
+/**
+ * True wind direction, tack, and current for one sample. Older Signal K
+ * plugins do not send these, so each is optional.
+ */
+export interface CourseSampleFields {
+  /** True wind direction, degrees true, where the wind comes from. */
+  twdDeg?: number;
+  side?: TackSide;
+  /** Direction the current flows toward, degrees true. */
+  setDeg?: number;
+  driftKn?: number;
+}
+
+export interface PolarSample extends CourseSampleFields {
   timestamp: number;
   stwKnots: number;
   twsKnots: number;
@@ -42,6 +58,15 @@ export interface PolarWindowAverages {
   twsKnots: number | null;
   polarPct: number | null;
   sampleCount: number;
+  /**
+   * Circular mean of the true wind direction. Null unless nearly every sample
+   * in the window carries one (an older plugin, or a heading gap).
+   */
+  twdDeg?: number | null;
+  /** The tack of the newest sample in the window. */
+  side?: TackSide | null;
+  /** Vector mean of the current. Null when the boat does not report it. */
+  current?: { setDeg: number; driftKn: number } | null;
 }
 
 export type PolarWindowSet = Record<PolarWindowMinutes, PolarWindowAverages>;
@@ -52,7 +77,7 @@ export interface PolarCurvePoint {
 }
 
 /** One second of boat speed and wind, recorded by the Signal K plugin. */
-export interface PolarHistorySample {
+export interface PolarHistorySample extends CourseSampleFields {
   t: number;
   speedKn: number;
   speedSource: PolarBoatSpeedSource;

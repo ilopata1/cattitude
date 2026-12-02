@@ -4,6 +4,7 @@ import {
   POLAR_SAMPLE_INTERVAL_MS,
   POLAR_STALE_AFTER_MS,
   alignHistoryTimestamp,
+  courseAverages,
   holdWindowDisplay,
   polarWindowCovered,
   polarWindowReady,
@@ -117,6 +118,25 @@ export function polarWindowFailures(): string[] {
   );
   const dropped = holdWindowDisplay(closed, shown.held, now + POLAR_DISPLAY_HOLD_MS);
   expect(dropped.display === closed && dropped.held == null, 'a long gap clears the held recommendation');
+
+  const wind = courseAverages([
+    { twdDeg: 350, side: 'port' },
+    { twdDeg: 10, side: 'port' },
+    { twdDeg: 0, side: 'starboard', setDeg: 90, driftKn: 1 },
+  ]);
+  expect(wind.twdDeg != null && Math.abs(wind.twdDeg) < 1e-6, `350° and 10° average to north, got ${wind.twdDeg}`);
+  expect(wind.side === 'starboard', 'the tack is the newest sample\'s');
+  expect(wind.current === null, 'current reported in one sample of three is left out');
+
+  const gappy = courseAverages([{ twdDeg: 90 }, {}, {}, {}]);
+  expect(gappy.twdDeg === null && gappy.side === null, 'a window mostly without wind direction has none');
+
+  const tide = courseAverages([
+    { twdDeg: 0, setDeg: 80, driftKn: 1 },
+    { twdDeg: 0, setDeg: 100, driftKn: 1 },
+  ]);
+  expect(tide.current != null && Math.abs(tide.current.setDeg - 90) < 1e-6, 'current direction is a vector mean');
+  expect(tide.current != null && tide.current.driftKn < 1 && tide.current.driftKn > 0.98, 'drift is the vector mean speed');
 
   return failures;
 }

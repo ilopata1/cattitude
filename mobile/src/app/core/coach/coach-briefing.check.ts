@@ -68,6 +68,38 @@ export function coachBriefingFailures(): string[] {
   expect(unresolvedBrief.short.includes('Wave direction is unresolved'), 'an unresolved sea is a caveat');
   expect(!unresolvedBrief.short.includes('heading change') && !unresolvedBrief.short.includes('bury-the-bows'), 'an unresolved sea gives no angle advice');
 
+  const tacking = bare();
+  tacking.tack = {
+    windowMin: 30,
+    markName: 'Bequia',
+    headingText: '050°M',
+    advice: {
+      maneuver: 'tack',
+      toSide: 'port',
+      headingDeg: 64,
+      twaDeg: 50,
+      vmcNowKn: 2.1,
+      vmcNewKn: 5.2,
+      gainKn: 3.1,
+      sailChange: null,
+    },
+  };
+  const tackFindings = coachFindings(tacking);
+  const tackFinding = tackFindings.find(item => item.id === 'sails.tack-gybe');
+  expect(tackFinding?.severity === 'action', 'tack advice is an action');
+  expect(tackFinding?.evidence['n0'] === undefined || tackFinding?.evidence['n0'] === 50,
+    `every number in the tack sentence is evidence, got ${JSON.stringify(tackFinding?.evidence)}`);
+  const tackBrief = coachBriefing(tacking, tackFindings, { timeZone: 'UTC' });
+  expect(
+    tackBrief.short.includes('Tack onto port: VMC to Bequia about 5.2 kt against 2.1 kt now. Steer about 050°M'),
+    `Ask Skip puts the tack in the bottom line, got ${tackBrief.short}`,
+  );
+  expect(!tackBrief.short.includes('No change.'), 'a tack is a change');
+
+  const noTack = bare();
+  noTack.tack = { windowMin: 30, markName: 'Bequia', headingText: null, advice: null };
+  expect(!coachFindings(noTack).some(item => item.id === 'sails.tack-gybe'), 'no advice, no finding');
+
   return failures;
 }
 

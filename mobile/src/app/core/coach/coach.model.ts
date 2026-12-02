@@ -1,4 +1,5 @@
 import { SailAdvice } from '../models/sail-plan.model';
+import { TackAdvice } from '../nav/tack-advisor';
 import { WaveEstimate } from '../waves/wave-estimator';
 
 export type Confidence = 'high' | 'medium' | 'low' | 'none';
@@ -106,6 +107,18 @@ export interface CoachSnapshot {
       approaching: boolean;
     } | null;
   };
+
+  /**
+   * Tack or gybe advice from the same polar window the sail advice uses.
+   * Absent unless a passage is under way and the window has a wind direction.
+   */
+  tack?: {
+    windowMin: 15 | 30 | 60;
+    markName: string;
+    advice: TackAdvice | null;
+    /** The new heading as it is shown, for example "215°M". */
+    headingText: string | null;
+  } | null;
 
   outlook: {
     pressureHpa: number | null;

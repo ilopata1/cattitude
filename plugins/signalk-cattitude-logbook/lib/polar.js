@@ -33,13 +33,21 @@ function recordPolar(recorder, reading, now) {
   if (!speed || !wind) return false;
   const last = recorder.samples[recorder.samples.length - 1];
   if (last && now - last.t < POLAR_MIN_GAP_MS) return false;
-  recorder.samples.push({
+  const sample = {
     t: now,
     speedKn: round2(speed.speedKn),
     speedSource: speed.speedSource,
     twsKn: round2(wind.twsKn),
     twaDeg: round1(wind.twaDeg),
-  });
+  };
+  const course = selectCourse(reading, now);
+  if (course.twdDeg != null) sample.twdDeg = round1(course.twdDeg);
+  if (course.side) sample.side = course.side;
+  if (course.setDeg != null && course.driftKn != null) {
+    sample.setDeg = round1(course.setDeg);
+    sample.driftKn = round2(course.driftKn);
+  }
+  recorder.samples.push(sample);
   prunePolar(recorder, now);
   return true;
 }
@@ -107,6 +115,38 @@ function selectWind(recorder, reading, now) {
     return { twaDeg: fold180(reading.awaDeg), twsKn: reading.awsKn };
   }
   return null;
+}
+
+/**
+ * True wind direction, the tack the boat is on, and the current, for the
+ * tack and gybe advisor. Each is left out when its inputs are not fresh.
+ * A positive true wind angle is wind over the starboard side: starboard tack.
+ */
+function selectCourse(reading, now) {
+  const twa = fresh(reading, 'twa', now) && reading.twaDeg != null ? reading.twaDeg : null;
+  const heading = fresh(reading, 'heading', now) && reading.headingTrueDeg != null ? reading.headingTrueDeg : null;
+  let twdDeg = fresh(reading, 'twd', now) && reading.twdDeg != null ? wrap360(reading.twdDeg) : null;
+  if (twdDeg == null && twa != null && heading != null) twdDeg = wrap360(heading + twa);
+  let side = null;
+  const signed = twa != null ? signed180(twa) : (twdDeg != null && heading != null ? signed180(twdDeg - heading) : null);
+  if (signed != null && signed !== 0 && Math.abs(signed) !== 180) side = signed > 0 ? 'starboard' : 'port';
+  const current = fresh(reading, 'set', now) && fresh(reading, 'drift', now)
+    && reading.setDeg != null && reading.driftKn != null;
+  return {
+    twdDeg,
+    side,
+    setDeg: current ? wrap360(reading.setDeg) : null,
+    driftKn: current ? reading.driftKn : null,
+  };
+}
+
+function wrap360(deg) {
+  return ((deg % 360) + 360) % 360;
+}
+
+function signed180(deg) {
+  const wrapped = wrap360(deg);
+  return wrapped > 180 ? wrapped - 360 : wrapped;
 }
 
 function fresh(reading, key, now) {

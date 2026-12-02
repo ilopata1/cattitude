@@ -101,6 +101,7 @@ function healthLine(snapshot: CoachSnapshot): string | null {
 function bottomLines(snapshot: CoachSnapshot, findings: CoachFinding[], timeZone: string | undefined): string[] {
   const lines = [
     sailSafetyLine(snapshot, findings),
+    tackLine(findings),
     workloadLine(snapshot, findings),
     handoverLine(snapshot, timeZone),
   ].filter((line): line is string => line != null);
@@ -142,6 +143,11 @@ function sailSafetyLine(snapshot: CoachSnapshot, findings: CoachFinding[]): stri
     return `Sail plan recommends ${recommended}; ${up} is up${held}.`;
   }
   return null;
+}
+
+function tackLine(findings: CoachFinding[]): string | null {
+  const tack = findings.find(item => item.id === 'sails.tack-gybe');
+  return tack ? period(tack.text) : null;
 }
 
 function sailReasons(
