@@ -4,11 +4,18 @@ import { ingestSignalK } from '../logbook/logbook-ingest';
 import { mergeTrack } from '../logbook/logbook-remote';
 import { LiveReading, TrackSample, emptyReading } from '../models/logbook.model';
 import { LogbookStoreService } from './logbook-store.service';
+import { circularMeanDeg, readingTwdDeg } from './sail-plan-vmc';
 import { SignalKDelta, SignalKService } from './signal-k.service';
 
 const SAMPLE_MS = 10_000;
 const PERSIST_MS = 60_000;
 const RETAIN_MS = 48 * 60 * 60 * 1000;
+/** Wind direction is kept for the longest polar window. */
+const TWD_RETAIN_MS = 60 * 60 * 1000;
+/** A wind direction average needs a sample at least this recent. */
+const TWD_FRESH_MS = 30_000;
+/** And at least this many samples, about half a minute. */
+const TWD_MIN_SAMPLES = 3;
 
 @Injectable({ providedIn: 'root' })
 export class LogbookSamplerService implements OnDestroy {
@@ -27,6 +34,8 @@ export class LogbookSamplerService implements OnDestroy {
   private subs: Subscription[] = [];
   private started = false;
   private lastPersistAt = 0;
+  /** True wind direction every sample tick, for the VMC sail plan. Memory only. */
+  private twd: { at: number; deg: number }[] = [];
 
   get snapshot(): LiveReading {
     return this.reading;
@@ -41,6 +50,18 @@ export class LogbookSamplerService implements OnDestroy {
   /** Newest boat sample held, on this device's clock. Zero when none. */
   latestBoatAt(): number {
     return this.boat.length ? this.boat[this.boat.length - 1].at : 0;
+  }
+
+  /**
+   * Mean true wind direction over the last `windowMs`, from what this device
+   * has seen since it opened. Null when the newest sample is stale or there are too few.
+   */
+  meanTwdDeg(windowMs: number, now = Date.now()): number | null {
+    const cutoff = now - windowMs;
+    const recent = this.twd.filter(sample => sample.at >= cutoff && sample.at <= now);
+    if (recent.length < TWD_MIN_SAMPLES) return null;
+    if (now - recent[recent.length - 1].at > TWD_FRESH_MS) return null;
+    return circularMeanDeg(recent.map(sample => sample.deg));
   }
 
   /** Add samples fetched from the boat recorder. */
@@ -90,6 +111,7 @@ export class LogbookSamplerService implements OnDestroy {
   private sample(): void {
     const now = Date.now();
     const reading = this.reading;
+    this.noteTwd(reading, now);
     const sample: TrackSample = {
       at: now,
       lat: reading.position?.lat ?? null,
@@ -109,6 +131,13 @@ export class LogbookSamplerService implements OnDestroy {
       this.lastPersistAt = now;
       void this.store.saveSample(sample).then(() => this.store.pruneSamples(now - RETAIN_MS)).catch(() => undefined);
     }
+  }
+
+  private noteTwd(reading: LiveReading, now: number): void {
+    const deg = readingTwdDeg(reading, now);
+    if (deg != null) this.twd.push({ at: now, deg });
+    const cutoff = now - TWD_RETAIN_MS;
+    while (this.twd.length && this.twd[0].at < cutoff) this.twd.shift();
   }
 
   private pruneMemory(now: number): void {
