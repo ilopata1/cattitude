@@ -20,6 +20,8 @@ import { SailAdvice, formatBand } from '../../core/models/sail-plan.model';
 import { CurrentSailService } from '../../core/services/current-sail.service';
 import { LogbookSamplerService } from '../../core/services/logbook-sampler.service';
 import { SailPlanService } from '../../core/services/sail-plan.service';
+import { SailCourseService } from '../../core/services/sail-course.service';
+import { LogbookService } from '../../core/services/logbook.service';
 import { VesselContextService } from '../../core/services/vessel-context.service';
 
 const WINDOW_MS = POLAR_BUFFER_MS;
@@ -92,6 +94,8 @@ export class PolarPage implements OnInit, OnDestroy {
   private readonly sk = inject(SignalKService);
   private readonly sampler = inject(LogbookSamplerService);
   private readonly sailPlans = inject(SailPlanService);
+  private readonly sailCourse = inject(SailCourseService);
+  private readonly logbook = inject(LogbookService);
   private readonly currentSails = inject(CurrentSailService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly vesselContext = inject(VesselContextService);
@@ -135,6 +139,10 @@ export class PolarPage implements OnInit, OnDestroy {
       this.polar.samples$.subscribe(samples => {
         this.samples = samples;
         this.rebuildChart();
+        this.cdr.markForCheck();
+      }),
+      this.logbook.passage$.subscribe(() => {
+        this.refreshAssessments();
         this.cdr.markForCheck();
       }),
       this.sailPlans.plan$.subscribe(() => {
@@ -248,7 +256,7 @@ export class PolarPage implements OnInit, OnDestroy {
         avg,
         covered,
         advice: covered && !this.holdSailPlan
-          ? this.sailPlans.advise(avg.twaDeg, avg.twsKnots, avg.polarPct)
+          ? this.sailCourse.advise(minutes, avg, this.logbook.passage$.value)
           : null,
       };
       const held = holdWindowDisplay(next, this.heldWindows.get(minutes), now);

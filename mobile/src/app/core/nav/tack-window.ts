@@ -3,11 +3,12 @@
  * Ask Skip work from the same numbers.
  */
 import { CurrentSailSelection, sailPlansDiffer } from '../guide/current-sail';
-import { bearingToPointDeg, haversineNm, passageTarget } from '../logbook/logbook-math';
+import { bearingToPointDeg, haversineNm } from '../logbook/logbook-math';
 import { Passage } from '../models/logbook.model';
 import { PolarWindowAverages } from '../models/polar.model';
 import { SailPlan } from '../models/sail-plan.model';
 import { adviseSailPlan } from '../services/sail-plan-advisor';
+import { nextPassageMark } from '../services/sail-plan-vmc';
 import { TackEvaluation, evaluateTack } from './tack-advisor';
 
 export interface TackWindowContext {
@@ -32,7 +33,7 @@ export function evaluateTackWindow(
   window: PolarWindowAverages,
   context: TackWindowContext,
 ): TackWindowResult | null {
-  const mark = passageTarget(context.passage);
+  const mark = nextPassageMark(context.passage);
   if (!mark) return null;
   const bearingDeg = bearingToPointDeg(context.position, mark);
   if (bearingDeg == null || !context.position) return null;

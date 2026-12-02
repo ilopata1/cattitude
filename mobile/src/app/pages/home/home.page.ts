@@ -1,5 +1,6 @@
 import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { merge } from 'rxjs';
 import { Router } from '@angular/router';
 import {
   DashboardGroup,
@@ -14,7 +15,14 @@ import { emptyFuelCurve, fuelRangeView, FuelRangeView } from '../../core/fuel/fu
 import { emptyFuelMotion } from '../../core/fuel/fuel-motion';
 import { levelWidgetValue, parseLevelWidgetId } from '../../core/levels/levels';
 import { resolveLearnPath } from '../../core/guide/learn-path';
-import { passageIsActive } from '../../core/logbook/logbook-math';
+import {
+  destinationDistanceNm,
+  formatProgressNm,
+  passageDestination,
+  passageIsActive,
+  PROGRESS_TRACK_MS,
+  progressToDestinationNm,
+} from '../../core/logbook/logbook-math';
 import { EMPTY_SAIL_ESSENTIALS, EMPTY_WIND_STEER } from '../../core/models/instrument-map.model';
 import { emptyReading } from '../../core/models/logbook.model';
 import { liveVmcKn, liveVmgKn } from '../../core/nav/made-good';
@@ -48,6 +56,13 @@ import { normalizeAngleDeg } from '../../instruments/skip/wind-steer.util';
 import { displayBearing, formatBearing } from '../../core/nav/magnetic';
 
 const HERO_SEEN = 'cattitude.home.heroSeen';
+
+/** Home tiles that repeat the Logbook's passage figures, and the hours each progress tile covers. */
+const PASSAGE_WIDGETS = ['widget:dtg', 'widget:progress-1h', 'widget:progress-24h'];
+const PROGRESS_WIDGET_HOURS: Record<string, number> = {
+  'widget:progress-1h': 1,
+  'widget:progress-24h': 24,
+};
 
 const GROUP_LABELS: Record<DashboardGroup, string> = {
   do: 'Do',
@@ -104,6 +119,8 @@ export class HomePage {
   private readonly levelsState = toSignal(this.levels.state$, { initialValue: this.levels.current });
   private readonly curve = toSignal(this.fuelCurve.settings$, { initialValue: this.fuelCurve.current });
   private readonly motion = toSignal(this.fuelMotion.state$, { initialValue: this.fuelMotion.current });
+  /** Progress toward the destination by window hours, refreshed on each track sample rather than each delta. */
+  private readonly progressNm = signal<Record<number, number | null>>({});
 
   constructor() {
     this.heroFull = !this.heroWasSeen();
@@ -113,6 +130,10 @@ export class HomePage {
     this.sk.state$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((state) => {
       this.skState = state;
     });
+    void this.sampler.start();
+    merge(this.sampler.tick$, this.logbook.passage$)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.refreshProgress());
   }
 
   ionViewDidEnter(): void {
@@ -310,6 +331,10 @@ export class HomePage {
       void this.routes.navigateTabs('more', 'levels');
       return;
     }
+    if (PASSAGE_WIDGETS.includes(item.id)) {
+      void this.routes.navigateTabs('more', 'logbook');
+      return;
+    }
     if (item.kind === 'widget' && item.id !== 'widget:rules') {
       this.openLive();
       return;
@@ -353,9 +378,44 @@ export class HomePage {
           this.fix().position,
           this.passage() ?? null,
         ));
+      case 'widget:dtg': {
+        const nm = destinationDistanceNm(this.fix().position, this.passage() ?? null);
+        return nm == null ? '—' : `${nm.toFixed(1)} nm`;
+      }
+      case 'widget:progress-1h':
+      case 'widget:progress-24h':
+        return formatProgressNm(this.progressNm()[PROGRESS_WIDGET_HOURS[id]] ?? null);
       default:
         return null;
     }
+  }
+
+  /** Why a passage tile shows a dash. Empty when it has a figure. */
+  passageDetail(id: string): string {
+    if (!PASSAGE_WIDGETS.includes(id)) return '';
+    const passage = this.passage() ?? null;
+    if (!passageDestination(passage)) return 'No destination set';
+    if (!this.fix().position) return 'No position';
+    const hours = PROGRESS_WIDGET_HOURS[id];
+    if (hours == null) return '';
+    if (!passage?.departedAt) return 'Not departed';
+    if (passage.arrivedAt) return 'Arrived';
+    if (this.progressNm()[hours] == null) return `No track from ${hours} h ago`;
+    return '';
+  }
+
+  private refreshProgress(): void {
+    const passage = this.logbook.passage$.value;
+    const position = this.sampler.snapshot.position;
+    const next: Record<number, number | null> = {};
+    if (passageIsActive(passage) && position) {
+      const nowMs = Date.now();
+      const samples = this.sampler.samplesSince(nowMs - PROGRESS_TRACK_MS);
+      for (const hours of Object.values(PROGRESS_WIDGET_HOURS)) {
+        next[hours] = progressToDestinationNm(samples, position, passage, nowMs, hours);
+      }
+    }
+    this.progressNm.set(next);
   }
 
   fuelRange(): FuelRangeView {
@@ -557,6 +617,7 @@ export class HomePage {
     if (id === 'widget:polar') return 'Open Polar';
     if (id === 'widget:waves') return 'Open Waves';
     if (id === 'widget:fuel-range' || id.startsWith('widget:level:')) return 'Open Levels';
+    if (PASSAGE_WIDGETS.includes(id)) return 'Open Logbook';
     return 'Open Sail';
   }
 

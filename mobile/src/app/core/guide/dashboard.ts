@@ -223,6 +223,9 @@ export function buildDashboardCatalog(input: DashboardCatalogInput): DashboardIt
     widget('widget:wind', 'Wind', 'Live wind', 'wind-outline', 1),
     widget(FUEL_RANGE_WIDGET_ID, 'Fuel range', 'Hours and distance at this RPM', 'flame-outline', 2, ['more', 'levels']),
     widget('widget:waves', 'Waves', 'Height, period, and direction', 'water-outline', 2, ['waves']),
+    widget('widget:dtg', 'To destination', 'Distance left to the passage destination', 'flag-outline', 1, ['more', 'logbook']),
+    widget('widget:progress-1h', 'Progress 1 h', 'Miles closer to the destination in the last hour', 'trending-up-outline', 1, ['more', 'logbook']),
+    widget('widget:progress-24h', 'Progress 24 h', 'Miles closer to the destination in the last 24 hours', 'trending-up-outline', 1, ['more', 'logbook']),
   );
   if (isSailingVessel(input.vesselType)) {
     items.push(

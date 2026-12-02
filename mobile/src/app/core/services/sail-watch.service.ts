@@ -13,6 +13,7 @@ import { LogbookSamplerService } from './logbook-sampler.service';
 import { LogbookService } from './logbook.service';
 import { NotificationBridgeService } from './notification-bridge.service';
 import { PolarService } from './polar.service';
+import { SailCourseService } from './sail-course.service';
 import { SailPlanService } from './sail-plan.service';
 import { TackMemory, coordinateSailAlerts, decideSailWindows, decideTackWindows } from './sail-watch';
 
@@ -34,6 +35,7 @@ export class SailWatchService {
   private readonly currentSails = inject(CurrentSailService);
   private readonly sampler = inject(LogbookSamplerService);
   private readonly sailPlans = inject(SailPlanService);
+  private readonly sailCourse = inject(SailCourseService);
   private readonly logbook = inject(LogbookService);
   private readonly instruments = inject(InstrumentLiveService);
   private readonly notifications = inject(NotificationBridgeService);
@@ -55,9 +57,9 @@ export class SailWatchService {
       this.instruments.wind$.subscribe(wind => { this.wind = wind; }),
       this.polar.windows$.subscribe(() => this.evaluate()),
       this.sailPlans.plan$.subscribe(() => this.evaluate()),
+      this.logbook.passage$.subscribe(() => this.evaluate()),
       this.currentSails.changed$.subscribe(() => this.evaluate()),
       this.sampler.reading$.subscribe(() => this.evaluate()),
-      this.logbook.passage$.subscribe(() => this.evaluate()),
     );
   }
 
@@ -80,7 +82,7 @@ export class SailWatchService {
       const covered = this.polar.windowCovered(minutes);
       const average = this.polar.windows[minutes];
       const advice = covered
-        ? this.sailPlans.advise(average.twaDeg, average.twsKnots, average.polarPct)
+        ? this.sailCourse.advise(minutes, average, this.logbook.passage$.value)
         : null;
       const recommended = advice && !advice.empty ? advice.primary : '';
       return {
@@ -89,6 +91,7 @@ export class SailWatchService {
         sailsDiffer: covered && sailPlansDiffer(current, recommended, plan),
         recommendedKey: normalizeSailConfiguration(recommended),
         recommended,
+        markName: advice && !advice.empty ? advice.course?.markName ?? null : null,
       };
     });
     const tackResults = new Map<PolarWindowMinutes, TackWindowResult | null>();
@@ -113,8 +116,10 @@ export class SailWatchService {
 
     const lines: string[] = [];
     for (const minutes of coordinated.sendSail) {
-      const recommended = sailSnapshots.find(item => item.minutes === minutes)?.recommended.trim() ?? '';
-      lines.push(`${minutes}-minute average suggests ${recommended}. You have ${formatCurrentSails(current)} up.`);
+      const snapshot = sailSnapshots.find(item => item.minutes === minutes);
+      const recommended = snapshot?.recommended.trim() ?? '';
+      const goal = snapshot?.markName ? ` for the best VMC to ${snapshot.markName}` : '';
+      lines.push(`${minutes}-minute average suggests ${recommended}${goal}. You have ${formatCurrentSails(current)} up.`);
     }
     const tackAdvice: TackAdvice[] = [];
     for (const minutes of coordinated.sendTack) {

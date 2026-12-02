@@ -302,21 +302,6 @@ export function passageIsActive(passage: Passage | null): boolean {
   return !!passage?.departedAt && !passage.arrivedAt && passageDestination(passage) != null;
 }
 
-/**
- * Where the boat is sailing to now: the first waypoint not yet passed, then the
- * destination. Null unless the passage is active.
- */
-export function passageTarget(
-  passage: Passage | null,
-): { name: string; lat: number; lon: number } | null {
-  if (!passageIsActive(passage) || !passage) return null;
-  const next = (passage.waypoints ?? []).find(item => !item.passedAt
-    && Number.isFinite(item.lat) && Number.isFinite(item.lon));
-  if (next) return { name: next.name, lat: next.lat, lon: next.lon };
-  const destination = passageDestination(passage);
-  return destination ? { name: passage.destinationName, ...destination } : null;
-}
-
 /** Initial great-circle bearing, degrees true, or null when on top of the point. */
 export function bearingToPointDeg(
   position: { lat: number; lon: number } | null,
@@ -380,6 +365,14 @@ export function progressToDestinationNm(
   const thenNm = haversineNm({ lat: best.lat, lon: best.lon }, destination);
   const nowNm = haversineNm(position, destination);
   return round1(thenNm - nowNm);
+}
+
+/** How far back the live progress figures read the track: the longest window plus slack. */
+export const PROGRESS_TRACK_MS = 25 * 3_600_000;
+
+/** "+6.2 nm" closer, "-1.4 nm" farther, a dash when there is no figure. */
+export function formatProgressNm(nm: number | null): string {
+  return nm == null ? '—' : `${nm > 0 ? '+' : ''}${nm.toFixed(1)} nm`;
 }
 
 export function vmgKnots(sogKn: number | null, cogDeg: number | null, bearingToDest: number | null): number | null {

@@ -34,7 +34,7 @@ import { LogbookSamplerService } from './logbook-sampler.service';
 import { LogbookStoreService } from './logbook-store.service';
 import { LogbookSyncService } from './logbook-sync.service';
 import { PolarService } from './polar.service';
-import { SailPlanService } from './sail-plan.service';
+import { SailCourseService } from './sail-course.service';
 
 export interface LogRecordOptions {
   remarks?: string;
@@ -72,7 +72,7 @@ export class LogbookService {
   private readonly sync = inject(LogbookSyncService);
   private readonly remote = inject(LogbookRemoteService);
   private readonly sails = inject(CurrentSailService);
-  private readonly sailPlans = inject(SailPlanService);
+  private readonly sailCourse = inject(SailCourseService);
   private readonly polar = inject(PolarService);
   private readonly duty = inject(DutyRotaService);
   private readonly houseBattery = inject(HouseBatterySettingsService);
@@ -342,8 +342,7 @@ export class LogbookService {
   }
 
   private recommendedSail(): string | null {
-    const average = this.polar.windows[15];
-    const advice = this.sailPlans.advise(average.twaDeg, average.twsKnots, average.polarPct);
+    const advice = this.sailCourse.advise(15, this.polar.windows[15], this.passage$.value);
     return advice && !advice.empty ? advice.primary : null;
   }
 
@@ -490,8 +489,7 @@ export class LogbookService {
     const eta = etaIso(dtg, meanSog(recentSog.length ? recentSog : [reading.sogKn]), nowMs);
     const logNm = logDeltaNm(previous?.tripLogM ?? null, reading.tripLogM) ?? sinceEntry.logNm;
 
-    const average = this.polar.windows[15];
-    const advice = this.sailPlans.advise(average.twaDeg, average.twsKnots, average.polarPct);
+    const advice = this.sailCourse.advise(15, this.polar.windows[15], passage);
     const recommended = advice && !advice.empty ? advice.primary : null;
     const propulsion = derivePropulsion({
       navState: reading.navState,

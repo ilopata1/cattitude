@@ -12,6 +12,7 @@ import {
   destinationDistanceNm,
   etaIso,
   formatPosition,
+  formatProgressNm,
   haversineNm,
   intervalDue,
   latestSlotMs,
@@ -166,6 +167,10 @@ export function logbookMathFailures(): string[] {
   expect(farther != null && farther < -5 && farther > -7, `an hour farther from the finish, got ${farther}`);
   expect(progressToDestinationNm(track, { lat: 0.1, lon: 0 }, toward, hour, 4) == null, 'four hours needs a fix from then');
   expect(DESTINATION_PROGRESS_HOURS.join(',') === '1,4,6,12,24', 'progress windows');
+  expect(formatProgressNm(6.24) === '+6.2 nm', 'progress closer has a plus');
+  expect(formatProgressNm(-1.4) === '-1.4 nm', 'progress farther has a minus');
+  expect(formatProgressNm(0) === '0.0 nm', 'no progress is unsigned');
+  expect(formatProgressNm(null) === '—', 'no figure is a dash');
   expect(vmgKnots(8, 0, 0) === 8, 'vmg dead on');
   expect(etaIso(6, 6, Date.UTC(2026, 9, 2, 0, 0)) === '2026-10-02T01:00:00.000Z', 'eta');
   expect(

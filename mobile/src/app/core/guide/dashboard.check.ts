@@ -133,6 +133,14 @@ export function dashboardFailures(): string[] {
   expect(!powerIds.includes('widget:polar'), 'power boats hide the polar widget');
   expect(!powerIds.includes('widget:vmg') && !powerIds.includes('widget:vmc'), 'power boats hide VMG and VMC');
   expect(power.find((item) => item.id === 'more:sail')?.label === 'Instruments', 'power sail row is Instruments');
+  for (const id of ['widget:dtg', 'widget:progress-1h', 'widget:progress-24h']) {
+    expect(powerIds.includes(id) && byId.has(id), `${id} is offered on every boat`);
+    expect(byId.get(id)?.segments.join('/') === 'more/logbook', `${id} opens the logbook`);
+  }
+  expect(
+    !(defaultTileIds('crew', sailing, true) as string[]).includes('widget:dtg'),
+    'passage tiles are opt-in, not on the default home',
+  );
 
   const withoutElectrical = buildDashboardCatalog({
     ...sample('sailing_catamaran'),

@@ -7,7 +7,8 @@
  */
 import { absoluteOffBow, windVmgKnots } from '../ab-test/ab-test';
 import { COACH_VMG_DOWNWIND_TWA_DEG } from '../coach/coach-settings';
-import { bearingToPointDeg, passageIsActive, passageTarget, vmgKnots } from '../logbook/logbook-math';
+import { bearingToPointDeg, passageIsActive, vmgKnots } from '../logbook/logbook-math';
+import { nextPassageMark } from '../services/sail-plan-vmc';
 import { SailEssentialsLive, WindSteerLive } from '../models/instrument-map.model';
 import { Passage } from '../models/logbook.model';
 
@@ -30,5 +31,5 @@ export function liveVmcKn(
   if (!passageIsActive(passage)) return null;
   if (essentials.stale || essentials.sogKnots == null || !Number.isFinite(essentials.sogKnots)) return null;
   if (!wind.cogFresh || !Number.isFinite(wind.cog)) return null;
-  return vmgKnots(essentials.sogKnots, wind.cog, bearingToPointDeg(position, passageTarget(passage)));
+  return vmgKnots(essentials.sogKnots, wind.cog, bearingToPointDeg(position, nextPassageMark(passage)));
 }
