@@ -1,5 +1,5 @@
 import { emptyReading, Passage, TrackSample } from '../models/logbook.model';
-import { logbookToCsv, logbookToGpx } from './logbook-export';
+import { entryReasonLabel, logbookToCsv, logbookToGpx } from './logbook-export';
 import { logLevelsSummary } from './logbook-levels';
 import { enginesRunning, ingestSignalK } from './logbook-ingest';
 import {
@@ -16,6 +16,7 @@ import {
   haversineNm,
   intervalDue,
   latestSlotMs,
+  nextSlotMs,
   holdSailAdvice,
   livePropulsion,
   passageIsActive,
@@ -122,6 +123,16 @@ export function logbookMathFailures(): string[] {
   expect(latestSlotMs(Date.UTC(2026, 9, 2, 4, 0), 3, 120) === Date.UTC(2026, 9, 2, 2, 0), '3 h offset 02:00');
   expect(intervalDue(Date.UTC(2026, 9, 2, 6, 1), Date.UTC(2026, 9, 2, 0, 5), 6, 0), 'interval due after 06:00');
   expect(!intervalDue(Date.UTC(2026, 9, 2, 6, 1), Date.UTC(2026, 9, 2, 6, 0), 6, 0), 'interval not due twice');
+  expect(
+    !intervalDue(Date.UTC(2026, 9, 2, 6, 1), Date.UTC(2026, 9, 2, 5, 59), 6, 0),
+    'an event entry a minute before the slot stands in for the interval',
+  );
+  expect(
+    nextSlotMs(Date.UTC(2026, 9, 2, 6, 5), Date.UTC(2026, 9, 2, 5, 59), 6, 0) === Date.UTC(2026, 9, 2, 12, 0),
+    'the next log moves on once an event stood in for the interval',
+  );
+  expect(entryReasonLabel({ trigger: 'watch-change', coversInterval: true }) === 'watch + interval', 'merged entry names both reasons');
+  expect(entryReasonLabel({ trigger: 'interval' }) === 'interval', 'plain interval label');
   expect(anchoringPauseActive('anchored', 0, ANCHOR, true), 'pause after 15 min anchored');
   expect(!anchoringPauseActive('sailing', 0, ANCHOR, true), 'sailing does not pause');
 

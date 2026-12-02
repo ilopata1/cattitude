@@ -47,7 +47,7 @@ export function logbookToCsv(entries: LogEntry[]): string {
   for (const entry of ordered) {
     lines.push([
       entry.at,
-      entry.trigger,
+      entry.coversInterval && entry.trigger !== 'interval' ? `${entry.trigger}+interval` : entry.trigger,
       entry.position?.lat ?? '',
       entry.position?.lon ?? '',
       entry.position ? formatPosition(entry.position.lat, entry.position.lon) : '',
@@ -130,7 +130,7 @@ export function logbookPrintHtml(entries: LogEntry[], passage: Passage | null, t
         : '';
       return `<tr>
         <td>${escapeXml(formatLogClock(entry.at))}</td>
-        <td>${escapeXml(triggerLabel(entry.trigger))}</td>
+        <td>${escapeXml(entryReasonLabel(entry))}</td>
         <td>${pos}</td>
         <td>${cell(entry.headingTrueDeg, '°')}</td>
         <td>${cell(entry.cogDeg, '°')}</td>
@@ -180,6 +180,12 @@ export function logbookPrintHtml(entries: LogEntry[], passage: Passage | null, t
   </table>
 </body>
 </html>`;
+}
+
+/** Why the entry was written, naming the interval it also stands in for. */
+export function entryReasonLabel(entry: Pick<LogEntry, 'trigger' | 'coversInterval'>): string {
+  const label = triggerLabel(entry.trigger);
+  return entry.coversInterval && entry.trigger !== 'interval' ? `${label} + interval` : label;
 }
 
 export function triggerLabel(trigger: LogEntry['trigger']): string {

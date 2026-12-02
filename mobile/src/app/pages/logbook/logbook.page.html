@@ -148,7 +148,7 @@
         <article class="log-entry" *ngFor="let entry of day.entries" (click)="toggleEntry(entry)">
           <header>
             <strong>{{ formatLogClock(entry.at) }}</strong>
-            <span>{{ triggerLabel(entry.trigger) }}</span>
+            <span>{{ entryReasonLabel(entry) }}</span>
             <span class="log-state">{{ entry.propulsion.state }}</span>
           </header>
           <p>{{ entryPosition(entry) }}</p>

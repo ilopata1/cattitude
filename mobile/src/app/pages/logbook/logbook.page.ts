@@ -10,7 +10,7 @@ import { AlertController, ViewWillEnter } from '@ionic/angular';
 import { Subscription } from 'rxjs';
 import { formatCurrentSails } from '../../core/guide/current-sail';
 import { tankTitle } from '../../core/levels/levels';
-import { logbookPrintHtml, logbookToCsv, logbookToGpx, triggerLabel } from '../../core/logbook/logbook-export';
+import { entryReasonLabel, logbookPrintHtml, logbookToCsv, logbookToGpx } from '../../core/logbook/logbook-export';
 import { formatLevelNumber, levelRatio, logLevelColumns, logLevelsSummary } from '../../core/logbook/logbook-levels';
 import {
   DESTINATION_PROGRESS_HOURS,
@@ -172,7 +172,7 @@ export class LogbookPage implements OnInit, OnDestroy, ViewWillEnter {
   entryDraft: EntryDraft = { remarks: '', seaState: '', cloudOktas: '', visibilityNm: '' };
   saving = false;
   readonly intervals = LOG_INTERVALS;
-  readonly triggerLabel = triggerLabel;
+  readonly entryReasonLabel = entryReasonLabel;
   readonly formatLogClock = formatLogClock;
 
   private subs: Subscription[] = [];
@@ -279,7 +279,7 @@ export class LogbookPage implements OnInit, OnDestroy, ViewWillEnter {
   }
 
   nextLog(): string {
-    const last = this.entries.find(entry => entry.trigger === 'interval');
+    const last = this.entries.find(entry => entry.trigger === 'interval' || entry.coversInterval);
     const slot = nextSlotMs(
       Date.now(),
       last ? Date.parse(last.at) : 0,
@@ -351,7 +351,7 @@ export class LogbookPage implements OnInit, OnDestroy, ViewWillEnter {
       case 'time':
         return formatLogClock(entry.at);
       case 'why':
-        return triggerLabel(entry.trigger);
+        return entryReasonLabel(entry);
       case 'position':
         return entry.position ? formatPosition(entry.position.lat, entry.position.lon) : '—';
       case 'hdg':

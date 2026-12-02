@@ -40,3 +40,26 @@ test('an entry keeps depth, tanks, and the Clever Sailor payload', () => {
   assert.equal(resource.text, 'Interval');
   assert.ok(resource.telemetry.some((item) => item.path === 'environment.depth.belowSurface'));
 });
+
+test('an entry standing in for an interval says so', () => {
+  const reading = createReading();
+  const now = Date.parse('2026-06-01T12:00:00Z');
+  ingest(reading, 'navigation.speedOverGround', 2, now);
+  const input = {
+    reading,
+    samples: [],
+    passage: null,
+    sails: null,
+    remarks: '',
+    nowMs: now,
+    previous: null,
+    recentSog: [],
+    coversInterval: true,
+  };
+  const watch = buildEntry({ ...input, trigger: 'watch-change' });
+  assert.equal(watch.coversInterval, true);
+  assert.equal(toLogentryResource(watch).text, 'Watch change + interval');
+  const interval = buildEntry({ ...input, trigger: 'interval' });
+  assert.equal(interval.coversInterval, undefined);
+  assert.equal(toLogentryResource(interval).text, 'Interval');
+});

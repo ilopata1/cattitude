@@ -214,6 +214,12 @@ export function latestSlotMs(
   return origin + steps * intervalMs;
 }
 
+/**
+ * Matches the boat recorder: an event this near an interval slot is logged once and
+ * counts as that interval.
+ */
+export const INTERVAL_COINCIDE_MS = 2 * 60_000;
+
 export function intervalDue(
   nowMs: number,
   lastIntervalAtMs: number,
@@ -221,7 +227,7 @@ export function intervalDue(
   offsetMinutes: number,
 ): boolean {
   const slot = latestSlotMs(nowMs, intervalHours, offsetMinutes);
-  return nowMs >= slot && lastIntervalAtMs < slot;
+  return nowMs >= slot && lastIntervalAtMs < slot - INTERVAL_COINCIDE_MS;
 }
 
 export function nextSlotMs(
@@ -231,7 +237,7 @@ export function nextSlotMs(
   offsetMinutes: number,
 ): number {
   const latest = latestSlotMs(nowMs, intervalHours, offsetMinutes);
-  if (lastIntervalAtMs < latest) return latest;
+  if (lastIntervalAtMs < latest - INTERVAL_COINCIDE_MS) return latest;
   return latest + intervalHours * 3_600_000;
 }
 
