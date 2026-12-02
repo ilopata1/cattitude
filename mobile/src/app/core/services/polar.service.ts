@@ -159,6 +159,13 @@ export class PolarService implements OnDestroy {
     return target > 0 ? target : null;
   }
 
+  /** Lowest and highest true wind angle rows in the loaded polar. Speeds outside are not extrapolated. */
+  twaRange(): { min: number; max: number } | null {
+    const rows = this.table?.twaValues;
+    if (!rows?.length) return null;
+    return { min: rows[0], max: rows[rows.length - 1] };
+  }
+
   get loaded(): boolean {
     return this.table !== null;
   }
