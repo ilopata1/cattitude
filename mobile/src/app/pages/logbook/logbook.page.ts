@@ -18,9 +18,11 @@ import {
   destinationDistanceNm,
   formatLogClock,
   formatPosition,
+  formatProgressNm,
   livePropulsion,
   nextSlotMs,
   passageIsActive,
+  PROGRESS_TRACK_MS,
   progressToDestinationNm,
   utcDayKey,
   utcDayLabel,
@@ -268,11 +270,10 @@ export class LogbookPage implements OnInit, OnDestroy, ViewWillEnter {
 
   progressLine(): string {
     const nowMs = Date.now();
-    const samples = this.sampler.samplesSince(nowMs - 25 * 3_600_000);
+    const samples = this.sampler.samplesSince(nowMs - PROGRESS_TRACK_MS);
     const parts = DESTINATION_PROGRESS_HOURS.map(hours => {
       const nm = progressToDestinationNm(samples, this.reading.position, this.passage, nowMs, hours);
-      const text = nm == null ? '—' : `${nm > 0 ? '+' : ''}${nm.toFixed(1)} nm`;
-      return `${hours} h ${text}`;
+      return `${hours} h ${formatProgressNm(nm)}`;
     });
     return `Progress · ${parts.join(' · ')}`;
   }

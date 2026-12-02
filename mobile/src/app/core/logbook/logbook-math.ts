@@ -356,6 +356,14 @@ export function progressToDestinationNm(
   return round1(thenNm - nowNm);
 }
 
+/** How far back the live progress figures read the track: the longest window plus slack. */
+export const PROGRESS_TRACK_MS = 25 * 3_600_000;
+
+/** "+6.2 nm" closer, "-1.4 nm" farther, a dash when there is no figure. */
+export function formatProgressNm(nm: number | null): string {
+  return nm == null ? '—' : `${nm > 0 ? '+' : ''}${nm.toFixed(1)} nm`;
+}
+
 export function vmgKnots(sogKn: number | null, cogDeg: number | null, bearingToDest: number | null): number | null {
   if (sogKn == null || cogDeg == null || bearingToDest == null) return null;
   const delta = wrapSigned180(bearingToDest - cogDeg);

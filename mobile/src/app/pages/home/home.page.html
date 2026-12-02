@@ -127,6 +127,7 @@
               </span>
             </span>
             <span class="widget-detail" *ngIf="item.id === 'widget:waves'">{{ waveDetail() }}</span>
+            <span class="widget-detail" *ngIf="passageDetail(item.id) as detail">{{ detail }}</span>
             <span class="polar-averages" *ngIf="item.id === 'widget:polar'">
               <span class="polar-stat" *ngFor="let row of polarRows()">
                 <span class="polar-min cs-kicker">{{ row.minutes }} min</span>
