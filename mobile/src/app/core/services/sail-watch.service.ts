@@ -5,7 +5,7 @@ import { holdSailAdvice } from '../logbook/logbook-math';
 import { EMPTY_WIND_STEER, WindSteerLive } from '../models/instrument-map.model';
 import { POLAR_WINDOW_MINUTES, PolarWindowMinutes } from '../models/polar.model';
 import { formatBearing } from '../nav/magnetic';
-import { TackAdvice, tackAdviceText } from '../nav/tack-advisor';
+import { TackAdvice } from '../nav/tack-advisor';
 import { TackWindowResult, evaluateTackWindow } from '../nav/tack-window';
 import { CurrentSailService } from './current-sail.service';
 import { InstrumentLiveService } from './instrument-live.service';
@@ -15,6 +15,7 @@ import { NotificationBridgeService } from './notification-bridge.service';
 import { PolarService } from './polar.service';
 import { SailCourseService } from './sail-course.service';
 import { SailPlanService } from './sail-plan.service';
+import { SailAdviceLine, TackAdviceLine, sailAdviceText, tackAdviceGroupText } from './sail-watch-text';
 import { TackMemory, coordinateSailAlerts, decideSailWindows, decideTackWindows } from './sail-watch';
 
 /**
@@ -26,7 +27,8 @@ import { TackMemory, coordinateSailAlerts, decideSailWindows, decideTackWindows 
  * closed. A longer window stays quiet until every shorter window is covered.
  * Each window decides on its own, but sail and tack advice share one clock:
  * whatever is due at once goes out as one notification, and notifications are
- * at least 15 minutes apart. Advice waits until she has way on, and stays quiet
+ * at least 15 minutes apart. Windows that agree are stated once in that
+ * notification (see sail-watch-text). Advice waits until she has way on, and stays quiet
  * while she is moored or anchored.
  */
 @Injectable({ providedIn: 'root' })
@@ -114,22 +116,25 @@ export class SailWatchService {
     coordinated.tackMemory.forEach(item => this.lastTack.set(item.minutes, item.remembered));
     this.lastAlertAt = coordinated.lastAlertAt;
 
-    const lines: string[] = [];
+    const sailLines: SailAdviceLine[] = [];
     for (const minutes of coordinated.sendSail) {
       const snapshot = sailSnapshots.find(item => item.minutes === minutes);
-      const recommended = snapshot?.recommended.trim() ?? '';
-      const goal = snapshot?.markName ? ` for the best VMC to ${snapshot.markName}` : '';
-      lines.push(`${minutes}-minute average suggests ${recommended}${goal}. You have ${formatCurrentSails(current)} up.`);
+      if (!snapshot) continue;
+      sailLines.push({ minutes, recommended: snapshot.recommended, markName: snapshot.markName });
     }
-    const tackAdvice: TackAdvice[] = [];
+    const tackLines: TackAdviceLine[] = [];
     for (const minutes of coordinated.sendTack) {
       const result = tackResults.get(minutes);
       const advice = result?.evaluation.advice;
       if (!result || !advice) continue;
-      tackAdvice.push(advice);
-      const heading = formatBearing(advice.headingDeg, 'true', this.wind.variation, true);
-      lines.push(`${minutes}-minute average: ${tackAdviceText(advice, result.markName, heading)}`);
+      const headingText = formatBearing(advice.headingDeg, 'true', this.wind.variation, true);
+      tackLines.push({ minutes, advice, markName: result.markName, headingText });
     }
+    const tackAdvice = tackLines.map(line => line.advice);
+    const lines = [
+      sailAdviceText(sailLines, formatCurrentSails(current)),
+      tackAdviceGroupText(tackLines),
+    ].filter(Boolean);
     if (!lines.length) {
       return;
     }
