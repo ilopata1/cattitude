@@ -2,8 +2,10 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  ElementRef,
   OnDestroy,
   OnInit,
+  ViewChild,
   inject,
 } from '@angular/core';
 import { AlertController, ViewWillEnter } from '@ionic/angular';
@@ -177,6 +179,8 @@ export class LogbookPage implements OnInit, OnDestroy, ViewWillEnter {
   readonly intervals = LOG_INTERVALS;
   readonly entryReasonLabel = entryReasonLabel;
   readonly formatLogClock = formatLogClock;
+
+  @ViewChild('passageForm') private passageForm?: ElementRef<HTMLElement>;
 
   private subs: Subscription[] = [];
 
@@ -450,6 +454,18 @@ export class LogbookPage implements OnInit, OnDestroy, ViewWillEnter {
 
   markDraftDirty(): void {
     this.draftDirty = true;
+  }
+
+  togglePassage(): void {
+    this.passageOpen = !this.passageOpen;
+    if (!this.passageOpen) return;
+    this.cdr.detectChanges();
+    const form = this.passageForm?.nativeElement;
+    if (!form) return;
+    const limit = window.innerHeight - 120;
+    if (form.getBoundingClientRect().bottom > limit) {
+      form.scrollIntoView({ block: 'start', inline: 'nearest' });
+    }
   }
 
   addWaypoint(): void {

@@ -9,6 +9,9 @@ ion-content {
      and the wide log is clipped instead of scrolling. */
   min-width: 0;
   max-width: 100%;
+  /* The tab bar and the full-screen menu button sit on top of the page.
+     This keeps the last passage field scrollable above them. */
+  padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
 }
 
 .log-card,

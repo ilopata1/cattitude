@@ -25,35 +25,86 @@
     </section>
 
     <section class="log-card">
-      <button type="button" class="log-disclosure" (click)="passageOpen = !passageOpen">
+      <button type="button" class="log-disclosure" (click)="togglePassage()">
         <span>Passage</span>
         <span>{{ passageOpen ? 'Hide' : 'Edit' }}</span>
       </button>
-      <div *ngIf="passageOpen" class="log-form">
-        <label>Name</label>
-        <ion-input [(ngModel)]="draft.name" (ngModelChange)="markDraftDirty()" placeholder="Antigua to Bermuda"></ion-input>
-        <label>Destination</label>
-        <ion-input [(ngModel)]="draft.destinationName" (ngModelChange)="markDraftDirty()" placeholder="St George's"></ion-input>
+      <div *ngIf="passageOpen" class="log-form" #passageForm>
+        <ion-input
+          label="Name"
+          labelPlacement="stacked"
+          [(ngModel)]="draft.name"
+          (ionFocus)="markDraftDirty()"
+          (ngModelChange)="markDraftDirty()"
+          placeholder="Antigua to Bermuda"
+        ></ion-input>
+        <ion-input
+          label="Destination"
+          labelPlacement="stacked"
+          [(ngModel)]="draft.destinationName"
+          (ionFocus)="markDraftDirty()"
+          (ngModelChange)="markDraftDirty()"
+          placeholder="St George's"
+        ></ion-input>
         <div class="log-pair">
-          <div>
-            <label>Latitude</label>
-            <ion-input [(ngModel)]="draft.lat" (ngModelChange)="markDraftDirty()" inputmode="decimal" placeholder="32.307"></ion-input>
-          </div>
-          <div>
-            <label>Longitude</label>
-            <ion-input [(ngModel)]="draft.lon" (ngModelChange)="markDraftDirty()" inputmode="decimal" placeholder="-64.852"></ion-input>
-          </div>
+          <ion-input
+            label="Latitude"
+            labelPlacement="stacked"
+            [(ngModel)]="draft.lat"
+            (ionFocus)="markDraftDirty()"
+            (ngModelChange)="markDraftDirty()"
+            inputmode="decimal"
+            placeholder="32.307"
+          ></ion-input>
+          <ion-input
+            label="Longitude"
+            labelPlacement="stacked"
+            [(ngModel)]="draft.lon"
+            (ionFocus)="markDraftDirty()"
+            (ngModelChange)="markDraftDirty()"
+            inputmode="decimal"
+            placeholder="-64.852"
+          ></ion-input>
         </div>
-        <label>Arrival radius (nm)</label>
-        <ion-input [(ngModel)]="draft.radius" (ngModelChange)="markDraftDirty()" inputmode="decimal"></ion-input>
+        <ion-input
+          label="Arrival radius (nm)"
+          labelPlacement="stacked"
+          [(ngModel)]="draft.radius"
+          (ionFocus)="markDraftDirty()"
+          (ngModelChange)="markDraftDirty()"
+          inputmode="decimal"
+        ></ion-input>
         <p class="log-meta">On watch {{ onWatch() || '—' }}</p>
 
         <div class="log-waypoints">
           <div class="log-waypoint" *ngFor="let waypoint of draft.waypoints">
-            <ion-input [(ngModel)]="waypoint.name" (ngModelChange)="markDraftDirty()" placeholder="Waypoint"></ion-input>
+            <ion-input
+              label="Waypoint"
+              labelPlacement="stacked"
+              [(ngModel)]="waypoint.name"
+              (ionFocus)="markDraftDirty()"
+              (ngModelChange)="markDraftDirty()"
+              placeholder="Name"
+            ></ion-input>
             <div class="log-pair">
-              <ion-input [(ngModel)]="waypoint.lat" (ngModelChange)="markDraftDirty()" inputmode="decimal" placeholder="Lat"></ion-input>
-              <ion-input [(ngModel)]="waypoint.lon" (ngModelChange)="markDraftDirty()" inputmode="decimal" placeholder="Lon"></ion-input>
+              <ion-input
+                label="Latitude"
+                labelPlacement="stacked"
+                [(ngModel)]="waypoint.lat"
+                (ionFocus)="markDraftDirty()"
+                (ngModelChange)="markDraftDirty()"
+                inputmode="decimal"
+                placeholder="Lat"
+              ></ion-input>
+              <ion-input
+                label="Longitude"
+                labelPlacement="stacked"
+                [(ngModel)]="waypoint.lon"
+                (ionFocus)="markDraftDirty()"
+                (ngModelChange)="markDraftDirty()"
+                inputmode="decimal"
+                placeholder="Lon"
+              ></ion-input>
             </div>
             <div class="log-waypoint-actions">
               <span *ngIf="waypoint.passedAt">Passed {{ formatLogClock(waypoint.passedAt) }}</span>
