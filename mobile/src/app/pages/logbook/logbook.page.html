@@ -64,12 +64,12 @@
           <button type="button" class="log-text-btn" (click)="addWaypoint()">Add waypoint</button>
         </div>
 
-        <p class="log-meta" *ngIf="draft.departedAt">Departed {{ formatLogClock(draft.departedAt) }}</p>
-        <p class="log-meta" *ngIf="draft.arrivedAt">Arrived {{ formatLogClock(draft.arrivedAt) }}</p>
+        <p class="log-meta" *ngIf="departedAt() as departed">Departed {{ formatLogClock(departed) }}</p>
+        <p class="log-meta" *ngIf="arrivedAt() as arrived">Arrived {{ formatLogClock(arrived) }}</p>
         <ion-button expand="block" (click)="savePassage()" [disabled]="saving">Save passage</ion-button>
         <div class="log-pair-buttons">
-          <ion-button fill="outline" (click)="depart()" [disabled]="!!draft.departedAt">Depart</ion-button>
-          <ion-button fill="outline" (click)="arrive()" [disabled]="!!draft.arrivedAt">Arrive</ion-button>
+          <ion-button fill="outline" (click)="depart()" [disabled]="!canDepart()">Depart</ion-button>
+          <ion-button fill="outline" (click)="arrive()" [disabled]="!canArrive()">Arrive</ion-button>
         </div>
       </div>
     </section>

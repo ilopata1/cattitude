@@ -221,10 +221,20 @@ function meanSog(values) {
   return usable.reduce((sum, value) => sum + value, 0) / usable.length;
 }
 
+/**
+ * A departure or arrival mark can still be written.
+ * Arrival waits until the passage has departed, and neither mark repeats.
+ */
+function passageMarkOpen(passage, trigger) {
+  if (!passage || passage.arrivedAt) return false;
+  if (trigger === 'departure') return !passage.departedAt;
+  return trigger === 'arrival' && !!passage.departedAt;
+}
+
 function propulsionTriggerFor(previous, next, passage, distanceToDestinationNm) {
   const leftSettled = previous === 'anchored' || previous === 'stopped';
   const underway = next === 'sailing' || next === 'motoring' || next === 'motor-sailing';
-  if (leftSettled && underway && passage && !passage.departedAt) return 'departure';
+  if (leftSettled && underway && passage && !passage.departedAt && !passage.arrivedAt) return 'departure';
   const radius = passage?.arrivalRadiusNm ?? 0.3;
   if (
     next === 'anchored'
@@ -350,6 +360,7 @@ module.exports = {
   meanSog,
   normalizeSettings,
   pressureHpa,
+  passageMarkOpen,
   propulsionTriggerFor,
   ratioOrPercent,
   rpmFromRevolutions,

@@ -9,6 +9,7 @@ const {
   intervalCoincides,
   intervalDue,
   normalizeSettings,
+  passageMarkOpen,
   propulsionTriggerFor,
   readingUsable,
   sailsUp,
@@ -163,6 +164,11 @@ module.exports = (app) => {
     write.post('/record', (req, res) => {
       const body = req.body || {};
       chain = chain.then(async () => {
+        if ((body.trigger === 'departure' || body.trigger === 'arrival')
+          && !passageMarkOpen(state.passage, body.trigger)) {
+          res.status(204).end();
+          return;
+        }
         const entry = await recordTrigger(body.trigger, {
           remarks: body.remarks,
           waypointId: body.waypointId,

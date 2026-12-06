@@ -308,6 +308,20 @@ export function passageIsActive(passage: Passage | null): boolean {
   return !!passage?.departedAt && !passage.arrivedAt && passageDestination(passage) != null;
 }
 
+/**
+ * A departure or arrival mark can still be written.
+ * Arrival waits until the passage has departed, and neither mark repeats.
+ * Once the passage has arrived, it stays closed.
+ */
+export function passageMarkOpen(
+  passage: { departedAt: string | null; arrivedAt: string | null } | null,
+  trigger: 'departure' | 'arrival',
+): boolean {
+  if (!passage || passage.arrivedAt) return false;
+  if (trigger === 'departure') return !passage.departedAt;
+  return !!passage.departedAt;
+}
+
 /** Initial great-circle bearing, degrees true, or null when on top of the point. */
 export function bearingToPointDeg(
   position: { lat: number; lon: number } | null,
@@ -408,7 +422,7 @@ export function propulsionTriggerFor(
 ): LogTrigger {
   const leftSettled = previous === 'anchored' || previous === 'stopped';
   const underway = next === 'sailing' || next === 'motoring' || next === 'motor-sailing';
-  if (leftSettled && underway && passage && !passage.departedAt) return 'departure';
+  if (leftSettled && underway && passage && !passage.departedAt && !passage.arrivedAt) return 'departure';
   const radius = passage?.arrivalRadiusNm ?? 0.3;
   if (
     next === 'anchored'

@@ -22,6 +22,7 @@ import {
   livePropulsion,
   nextSlotMs,
   passageIsActive,
+  passageMarkOpen,
   PROGRESS_TRACK_MS,
   progressToDestinationNm,
   utcDayKey,
@@ -171,6 +172,8 @@ export class LogbookPage implements OnInit, OnDestroy, ViewWillEnter {
   ];
   entryDraft: EntryDraft = { remarks: '', seaState: '', cloudOktas: '', visibilityNm: '' };
   saving = false;
+  /** A Depart or Arrive click is in flight. A second click must not write another row. */
+  marking = false;
   readonly intervals = LOG_INTERVALS;
   readonly entryReasonLabel = entryReasonLabel;
   readonly formatLogClock = formatLogClock;
@@ -475,14 +478,29 @@ export class LogbookPage implements OnInit, OnDestroy, ViewWillEnter {
     }
   }
 
+  /** Live passage times win over the form snapshot, which freezes while there are unsaved edits. */
+  departedAt(): string | null {
+    return this.livePassage()?.departedAt ?? this.draft.departedAt;
+  }
+
+  arrivedAt(): string | null {
+    return this.livePassage()?.arrivedAt ?? this.draft.arrivedAt;
+  }
+
+  canDepart(): boolean {
+    return !this.marking && this.destinationReady() && passageMarkOpen(this.markTimes(), 'departure');
+  }
+
+  canArrive(): boolean {
+    return !this.marking && this.destinationReady() && passageMarkOpen(this.markTimes(), 'arrival');
+  }
+
   async depart(): Promise<void> {
-    if (!(await this.ensurePassageSaved())) return;
-    await this.logbook.record('departure', { force: true });
+    await this.markPassage('departure');
   }
 
   async arrive(): Promise<void> {
-    if (!(await this.ensurePassageSaved())) return;
-    await this.logbook.record('arrival', { force: true });
+    await this.markPassage('arrival');
   }
 
   async markWaypoint(id: string): Promise<void> {
@@ -518,6 +536,40 @@ export class LogbookPage implements OnInit, OnDestroy, ViewWillEnter {
     popup.print();
   }
 
+  private async markPassage(trigger: 'departure' | 'arrival'): Promise<void> {
+    const allowed = trigger === 'departure' ? this.canDepart() : this.canArrive();
+    if (!allowed) return;
+    this.marking = true;
+    this.cdr.markForCheck();
+    try {
+      if (!(await this.ensurePassageSaved())) return;
+      if (!passageMarkOpen(this.passage, trigger)) return;
+      await this.logbook.record(trigger, { force: true });
+    } finally {
+      this.marking = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  /** The form's destination, which Depart and Arrive save before they write the mark. */
+  private destinationReady(): boolean {
+    const lat = Number(this.draft.lat);
+    const lon = Number(this.draft.lon);
+    return this.draft.lat.trim() !== ''
+      && this.draft.lon.trim() !== ''
+      && Number.isFinite(lat) && lat >= -90 && lat <= 90
+      && Number.isFinite(lon) && lon >= -180 && lon <= 180;
+  }
+
+  private markTimes(): { departedAt: string | null; arrivedAt: string | null } {
+    return { departedAt: this.departedAt(), arrivedAt: this.arrivedAt() };
+  }
+
+  /** The stored passage this form is editing, when the draft is not a new one. */
+  private livePassage(): Passage | null {
+    return this.passage && this.draft.id === this.passage.id ? this.passage : null;
+  }
+
   private async ensurePassageSaved(): Promise<boolean> {
     if (!this.draftDirty && this.passage) return true;
     return !!(await this.commitDraft());
@@ -548,6 +600,8 @@ export class LogbookPage implements OnInit, OnDestroy, ViewWillEnter {
       void this.tell('Check the arrival radius', 'Use a distance in nautical miles, up to 50.');
       return null;
     }
+    const live = this.livePassage();
+    const liveWaypoints = new Map((live?.waypoints ?? []).map(waypoint => [waypoint.id, waypoint]));
     const waypoints = [];
     for (const waypoint of this.draft.waypoints) {
       const wLat = Number(waypoint.lat);
@@ -561,7 +615,7 @@ export class LogbookPage implements OnInit, OnDestroy, ViewWillEnter {
         name: waypoint.name.trim() || 'Waypoint',
         lat: wLat,
         lon: wLon,
-        passedAt: waypoint.passedAt,
+        passedAt: liveWaypoints.get(waypoint.id)?.passedAt ?? waypoint.passedAt,
       });
     }
     return {
@@ -572,8 +626,8 @@ export class LogbookPage implements OnInit, OnDestroy, ViewWillEnter {
       destinationLon: lon,
       arrivalRadiusNm: radius,
       waypoints,
-      departedAt: this.draft.departedAt,
-      arrivedAt: this.draft.arrivedAt,
+      departedAt: live?.departedAt ?? this.draft.departedAt,
+      arrivedAt: live?.arrivedAt ?? this.draft.arrivedAt,
       watch: this.onWatch(),
       updatedAt: new Date().toISOString(),
     };

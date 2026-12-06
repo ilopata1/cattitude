@@ -11,6 +11,7 @@ import {
   destinationDistanceNm,
   etaIso,
   meanSog,
+  passageMarkOpen,
   readingUsable,
   sailsUp,
   summarizeTrack,
@@ -99,6 +100,9 @@ export class LogbookService {
   record(trigger: LogTrigger, options: LogRecordOptions = {}): Promise<LogEntry | null> {
     const run = this.tail.then(async () => {
       await this.noteDutyWatch();
+      if ((trigger === 'departure' || trigger === 'arrival') && !passageMarkOpen(this.passage$.value, trigger)) {
+        return null;
+      }
       return this.recordNowOrRemote(trigger, options);
     });
     this.tail = run.then(() => undefined, () => undefined);

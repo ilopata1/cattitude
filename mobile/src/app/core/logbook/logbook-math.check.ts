@@ -20,6 +20,7 @@ import {
   holdSailAdvice,
   livePropulsion,
   passageIsActive,
+  passageMarkOpen,
   pressureHpa,
   progressToDestinationNm,
   propulsionTriggerFor,
@@ -164,6 +165,16 @@ export function logbookMathFailures(): string[] {
   expect(passageIsActive(passage), 'a departed passage with a destination is active');
   expect(!passageIsActive({ ...passage, departedAt: null }), 'before departure the passage is not active');
   expect(!passageIsActive({ ...passage, arrivedAt: passage.departedAt }), 'an arrived passage is not active');
+  const notLeft = { ...passage, departedAt: null, arrivedAt: null };
+  expect(passageMarkOpen(notLeft, 'departure'), 'departure is open before leaving');
+  expect(!passageMarkOpen(notLeft, 'arrival'), 'arrival waits until the passage has departed');
+  expect(!passageMarkOpen(null, 'departure'), 'a missing passage cannot be marked');
+  expect(!passageMarkOpen(passage, 'departure'), 'departure does not repeat');
+  expect(passageMarkOpen(passage, 'arrival'), 'arrival is open after departure');
+  const finished = { ...passage, arrivedAt: passage.departedAt };
+  expect(!passageMarkOpen(finished, 'departure'), 'an arrived passage does not depart');
+  expect(!passageMarkOpen(finished, 'arrival'), 'arrival does not repeat');
+  expect(!passageMarkOpen({ ...passage, departedAt: null, arrivedAt: passage.updatedAt }, 'departure'), 'arrival closes departure too');
   expect(destinationBearingDeg({ lat: 32.3, lon: -64.8 }, passage) == null, 'a bearing on the destination is undefined');
   const northOfMark = destinationBearingDeg({ lat: 32, lon: -64.8 }, passage);
   expect(northOfMark != null && Math.abs(northOfMark - 0) < 1, `heading north to the mark, got ${northOfMark}`);
@@ -187,6 +198,10 @@ export function logbookMathFailures(): string[] {
   expect(
     propulsionTriggerFor('anchored', 'sailing', { ...passage, departedAt: null }, 100) === 'departure',
     'leaving anchor starts the passage',
+  );
+  expect(
+    propulsionTriggerFor('anchored', 'sailing', { ...passage, departedAt: null, arrivedAt: passage.updatedAt }, 100) === 'propulsion-change',
+    'an arrived passage does not depart when it gets underway',
   );
   expect(
     propulsionTriggerFor('sailing', 'anchored', passage, 0.1) === 'arrival',

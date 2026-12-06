@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { createReading, ingest } = require('../lib/ingest');
 const { intervalDue } = require('../lib/math');
 const { buildEntry, toLogentryResource } = require('../lib/entry');
+const { passageMarkOpen } = require('../lib/math');
 
 test('interval is due on the UTC slot and not again in the same slot', () => {
   const slot = Date.parse('2026-06-01T03:00:00Z');
@@ -39,6 +40,19 @@ test('an entry keeps depth, tanks, and the Clever Sailor payload', () => {
   assert.equal(resource.enrich, false);
   assert.equal(resource.text, 'Interval');
   assert.ok(resource.telemetry.some((item) => item.path === 'environment.depth.belowSurface'));
+});
+
+test('arrival waits for departure, and neither mark repeats', () => {
+  const open = { departedAt: null, arrivedAt: null };
+  assert.equal(passageMarkOpen(null, 'departure'), false);
+  assert.equal(passageMarkOpen(open, 'departure'), true);
+  assert.equal(passageMarkOpen(open, 'arrival'), false);
+  const underway = { departedAt: '2026-06-01T12:00:00Z', arrivedAt: null };
+  assert.equal(passageMarkOpen(underway, 'departure'), false);
+  assert.equal(passageMarkOpen(underway, 'arrival'), true);
+  const done = { departedAt: underway.departedAt, arrivedAt: '2026-06-02T12:00:00Z' };
+  assert.equal(passageMarkOpen(done, 'departure'), false);
+  assert.equal(passageMarkOpen(done, 'arrival'), false);
 });
 
 test('an entry standing in for an interval says so', () => {
