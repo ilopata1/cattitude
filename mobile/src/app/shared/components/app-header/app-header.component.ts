@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
 import { Router } from '@angular/router';
-import { AlertController } from '@ionic/angular';
+import { AlertController, NavController } from '@ionic/angular';
 import { Subscription } from 'rxjs';
 import { ContentService } from '../../../core/services/content.service';
 import { CoachService } from '../../../core/services/coach.service';
@@ -24,11 +24,13 @@ export class AppHeaderComponent implements OnInit, OnDestroy {
   /** Show the back control. Also shown when `backTo` is set. */
   @Input() showBack = false;
   /**
-   * Parent route under the vessel tabs, used when this page was opened
-   * directly. Example: `more` or `more/settings`.
+   * Parent route under the vessel tabs, for example `more` or
+   * `more/settings`. Back opens this page. Browser history is not used:
+   * after a tab change it points at another tab, or at an entry that
+   * does not move, so the chevron does nothing.
    */
   @Input() backTo: string | null = null;
-  /** When a parent listens, back uses that handler instead of history. */
+  /** When a parent listens, back uses that handler instead of `backTo`. */
   @Output() back = new EventEmitter<void>();
 
   emergencyOpen = false;
@@ -46,6 +48,7 @@ export class AppHeaderComponent implements OnInit, OnDestroy {
     private readonly location: Location,
     private readonly router: Router,
     private readonly alerts: AlertController,
+    private readonly nav: NavController,
   ) {}
 
   ngOnInit(): void {
@@ -87,17 +90,24 @@ export class AppHeaderComponent implements OnInit, OnDestroy {
       this.back.emit();
       return;
     }
-    const previous = this.router.lastSuccessfulNavigation?.previousNavigation;
-    if (previous) {
-      this.location.back();
-      return;
-    }
     const segments = (this.backTo ?? '')
       .split('/')
       .map((part) => part.trim())
       .filter((part) => part.length > 0);
     if (segments.length) {
-      void this.vesselRoutes.navigateTabs(...segments);
+      // Open the declared parent. Browser history points at another tab
+      // after a tab change, so Location.back() often does nothing.
+      // replaceUrl is left unset: Ionic then removes the current page
+      // before the parent is shown, and the URL changes while this page
+      // stays on screen.
+      void this.nav.navigateBack(this.vesselRoutes.tabs(...segments), {
+        animated: true,
+        animationDirection: 'back',
+      });
+      return;
+    }
+    if (this.router.lastSuccessfulNavigation?.previousNavigation) {
+      this.location.back();
     }
   }
 

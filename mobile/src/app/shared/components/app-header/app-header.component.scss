@@ -2,6 +2,15 @@
   display: block;
   flex: 0 0 auto;
 
+  ion-header.app-header {
+    /* Fullscreen ion-content draws its scroll layer across this row. After
+       the page moves, taps on the chevron hit that layer and never click.
+       Keep the stacking context on the header so the modals beside it
+       still paint above the page. */
+    position: relative;
+    z-index: 20;
+  }
+
   ion-header.app-header ion-toolbar.brand-toolbar {
     --background: var(--cattitude-navy);
     --color: var(--cattitude-on-navy);
@@ -22,8 +31,11 @@
 }
 
 .app-subheader {
+  position: relative;
+  z-index: 2;
   background: var(--cattitude-surface);
   border-bottom: 1px solid var(--cattitude-sand-mid);
+  pointer-events: auto;
 }
 
 .sub-row {
@@ -50,6 +62,13 @@
   line-height: 1;
   cursor: pointer;
   flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+  touch-action: manipulation;
+
+  ion-icon {
+    pointer-events: none;
+  }
 
   &:focus-visible {
     outline: var(--cattitude-focus-ring);
